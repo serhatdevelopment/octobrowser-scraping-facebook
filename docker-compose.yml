@@ -1,0 +1,25 @@
+# Octo Browser is a desktop application — it runs on the host, not in a container.
+# This compose file is for the PoC web service only; it talks to Octo on the host
+# via host.docker.internal. Useful for showcasing the API in isolation.
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      OCTO_API_URL: http://host.docker.internal:58888/api
+      OCTO_API_TOKEN: ${OCTO_API_TOKEN:-}
+      OCTO_PROFILE_UUID: ${OCTO_PROFILE_UUID:-}
+      LOG_FORMAT: json
+      DATABASE_URL: sqlite:////data/poc.db
+    ports:
+      - "8000:8000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./artifacts:/app/artifacts
+      - app-data:/data
+
+volumes:
+  app-data:

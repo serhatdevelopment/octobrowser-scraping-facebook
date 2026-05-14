@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Ads Manager Extraction PoC</title>
+    <style>
+        :root {
+            --fg: #1a1a1a;
+            --muted: #666;
+            --line: #e6e6e6;
+            --bg-alt: #f7f7f7;
+            --brand: #1877f2;
+            --success: #1c7f3b;
+            --failed: #c0392b;
+            --partial: #b8860b;
+        }
+        * { box-sizing: border-box; }
+        body {
+            font-family: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif;
+            max-width: 1100px;
+            margin: 2rem auto;
+            padding: 0 1rem;
+            color: var(--fg);
+        }
+        h1 { margin: 0 0 .25rem; }
+        p.lede { color: var(--muted); margin: 0 0 1.5rem; }
+        button {
+            background: var(--brand);
+            color: white;
+            border: 0;
+            padding: .6rem 1rem;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: .95rem;
+        }
+        button:hover { background: #1668d6; }
+        button:disabled { opacity: .5; cursor: progress; }
+        .pill {
+            display: inline-block;
+            padding: .15rem .6rem;
+            border-radius: 999px;
+            background: #eee;
+            font-size: .75rem;
+            margin-left: .75rem;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 1rem;
+            font-size: .9rem;
+        }
+        th, td {
+            text-align: left;
+            padding: .5rem .6rem;
+            border-bottom: 1px solid var(--line);
+            vertical-align: top;
+        }
+        th { background: var(--bg-alt); font-weight: 600; }
+        .mono {
+            font-family: ui-monospace, Menlo, Consolas, monospace;
+            font-size: .78rem;
+            color: var(--muted);
+        }
+        .status-success { color: var(--success); font-weight: 600; }
+        .status-failed  { color: var(--failed);  font-weight: 600; }
+        .status-partial { color: var(--partial); font-weight: 600; }
+        .status-pending { color: var(--muted); }
+        section { margin-top: 2.25rem; }
+        h2 { font-size: 1.1rem; margin-bottom: .5rem; }
+        .empty { color: var(--muted); font-style: italic; }
+    </style>
+</head>
+<body>
+    <h1>Ads Manager Extraction PoC</h1>
+    <p class="lede">Octo Browser profile &rarr; CDP &rarr; Playwright &rarr; Facebook Ads Manager.</p>
+
+    <button id="extractBtn" type="button">Run extraction now</button>
+    <span id="status" class="pill">idle</span>
+
+    <section>
+        <h2>Latest successful metrics</h2>
+        {% if last_success and last_success.metrics %}
+            <p class="mono">run_id={{ last_success.id }} &middot; finished {{ last_success.finished_at }}</p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Campaign</th><th>Status</th><th>Results</th><th>Reach</th>
+                        <th>Impressions</th><th>Cost / result</th><th>Spent</th><th>Ends</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for m in last_success.metrics %}
+                    <tr>
+                        <td>{{ m.campaign_name }}</td>
+                        <td>{{ m.status or "—" }}</td>
+                        <td>{{ m.results or "—" }}</td>
+                        <td>{{ m.reach or "—" }}</td>
+                        <td>{{ m.impressions or "—" }}</td>
+                        <td>{{ m.cost_per_result or "—" }}</td>
+                        <td>{{ m.amount_spent or "—" }}</td>
+                        <td>{{ m.ends or "—" }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        {% else %}
+            <p class="empty">No successful runs yet. Click the button above to trigger one.</p>
+        {% endif %}
+    </section>
+
+    <section>
+        <h2>Recent runs</h2>
+        {% if runs %}
+        <table>
+            <thead>
+                <tr>
+                    <th>Started</th><th>Status</th><th>Rows</th><th>Error</th><th>Run ID</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in runs %}
+                <tr>
+                    <td>{{ r.started_at }}</td>
+                    <td class="status-{{ r.status }}">{{ r.status }}</td>
+                    <td>{{ r.metrics | length }}</td>
+                    <td>
+                        {% if r.error_type %}<strong>{{ r.error_type }}</strong>{% endif %}
+                        {% if r.error_message %} <span class="mono">{{ r.error_message }}</span>{% endif %}
+                    </td>
+                    <td class="mono">{{ r.id }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+            <p class="empty">No runs recorded yet.</p>
+        {% endif %}
+    </section>
+
+    <script>
+        const btn = document.getElementById("extractBtn");
+        const statusEl = document.getElementById("status");
+        btn.addEventListener("click", async () => {
+            btn.disabled = true;
+            statusEl.textContent = "running…";
+            try {
+                const resp = await fetch("/extract", { method: "POST" });
+                const body = await resp.json();
+                statusEl.textContent = resp.ok
+                    ? `done: ${body.status} (${(body.metrics || []).length} rows)`
+                    : `error: ${body.error_type || resp.status}`;
+            } catch (err) {
+                statusEl.textContent = "error";
+            } finally {
+                setTimeout(() => location.reload(), 800);
+            }
+        });
+    </script>
+</body>
+</html>
